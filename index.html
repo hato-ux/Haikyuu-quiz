@@ -308,7 +308,7 @@ const ZONE_DISPLAY = ZONE_DISPLAY_R;
 
 function rand(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 
-function genHistory(balls, strikes) {
+function genHistory(balls, strikes, hand) {
   if (balls === 0 && strikes === 0) return [];
   const sequence = [];
   let rB = balls, rS = strikes;
@@ -320,8 +320,9 @@ function genHistory(balls, strikes) {
     else isSt = Math.random() < rS / rem;
     if (isSt) { sequence.push("s"); rS--; } else { sequence.push("b"); rB--; }
   }
-  const sz = GRID_5x5.filter(function(z){ return z.strike; });
-  const bz = GRID_5x5.filter(function(z){ return !z.strike; });
+  const grid = getGrid(hand || "右");
+  const sz = grid.filter(function(z){ return z.strike; });
+  const bz = grid.filter(function(z){ return !z.strike; });
   let cumS = 0;
   return sequence.map(function(type) {
     const pitch = rand(PITCH_TYPES);
@@ -329,10 +330,10 @@ function genHistory(balls, strikes) {
       const zone = rand(sz);
       const result = cumS >= 2 ? "ファウル" : "ストライク";
       if (cumS < 2) cumS++;
-      return { pitch: pitch, zoneLabel: ZONE_DISPLAY[zone.id], result: result };
+      return { pitch: pitch, zoneLabel: getZoneDisplay(zone.id, hand || "右"), result: result };
     } else {
       const zone = rand(bz);
-      return { pitch: pitch, zoneLabel: ZONE_DISPLAY[zone.id], result: "ボール" };
+      return { pitch: pitch, zoneLabel: getZoneDisplay(zone.id, hand || "右"), result: "ボール" };
     }
   });
 }
@@ -410,17 +411,18 @@ function generateSituation(filter) {
   const outGoal = rand(allowedGoals);
   const batterGoal = rand(batterGoalList);
 
+  const batterPick = rand(BATTER_PROFILES);
   return {
     inning: rand(inningPool),
     outs: outs,
     score: rand(SCORES),
     runnerBase: rs.base,
     runnerDetail: rs.detail,
-    batter: rand(BATTER_PROFILES),
+    batter: batterPick,
     pitcherHand: rand(PITCHER_HANDS),
     control: rand(CONTROL_LEVELS),
     count: count,
-    history: genHistory(count.b, count.s),
+    history: genHistory(count.b, count.s, batterPick.hand),
     outGoal: outGoal,
     batterGoal: batterGoal,
     context: rand(GAME_CONTEXTS),
@@ -478,15 +480,25 @@ const REFERENCE_SECTIONS = [
   },
 ];
 
+function usePersisted(key, init) {
+  const st = useState(function() {
+    try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : init; } catch(e) { return init; }
+  });
+  useEffect(function() {
+    try { localStorage.setItem(key, JSON.stringify(st[0])); } catch(e) {}
+  }, [st[0]]);
+  return st;
+}
+
 function App() {
   const [page, setPage] = useState("home"); // "home" | "game" | "reference" | "review" | "roster" | "coach"
   const [filter, setFilter] = useState({runner:"", outs:"", count:"", inning:""});
   const [mode, setMode] = useState("random"); // "random" | "review" | "roster" | "coach"
-  const [wrongList, setWrongList] = useState([]); // 間違えた問題を保存
-  const [rosterBatters, setRosterBatters] = useState([]); // 相手打者登録
-  const [coachProblems, setCoachProblems] = useState([]); // コーチ作成問題
+  const [wrongList, setWrongList] = usePersisted("hm_wrong", []); // 間違えた問題を保存
+  const [rosterBatters, setRosterBatters] = usePersisted("hm_roster", []); // 相手打者登録
+  const [coachProblems, setCoachProblems] = usePersisted("hm_coach", []); // コーチ作成問題
   const [reviewIndex, setReviewIndex] = useState(0);
-  const [newBatter, setNewBatter] = useState({name:"", hand:"右", good:"", weak:"", note:""});
+  const [newBatter, setNewBatter] = useState({name:"", hand:"右", power:"中距離", swing:"外巻き", good:"", weak:"", note:""});
   const [coachForm, setCoachForm] = useState({inning:"1回", outs:"0アウト", score:"同点", runner:"走者なし", batterName:"", batterHand:"右", batterNote:"", context:"", outGoal:"三振を取りたい"});
   const [sit, setSit] = useState(null);
   const [selPitch, setSelPitch] = useState(null);
@@ -515,11 +527,12 @@ function App() {
       newSit = generateSituation(filter);
       newSit.batter = {
         name: batter.name + "（登録打者）",
-        hand: batter.hand, swing:"外巻き", power:"中距離", speed:"普通",
+        hand: batter.hand, swing: batter.swing || "外巻き", power: batter.power || "中距離", speed:"普通",
         good: batter.good, weak: batter.weak, worstWeak: batter.weak,
         timing: batter.note || "登録情報に基づく",
         note: batter.note || ""
       };
+      newSit.history = genHistory(newSit.count.b, newSit.count.s, batter.hand);
     } else if (mode === "coach" && coachProblems.length > 0) {
       newSit = rand(coachProblems);
     } else {
@@ -556,12 +569,16 @@ function App() {
       "以下のJSON形式のみで返答すること。前置き・説明文・マークダウン・コードブロック（```）は絶対に使わないこと。返答の最初の文字は{で最後の文字は}であること:\n" +
       '{"rating":"○か△か×","ratingLabel":"優秀か良いか普通か惜しいか改善が必要","score":1か0,"intent":"打者の弱点とタイミングを踏まえた意図2文","evaluation":"評価2〜3文","risk":"リスク1〜2文","alternative":"代替案1〜2つ","tip":"配球の原則1文","goodExamples":[{"pitch":"球種","zone":"コース","reason":"理由1文"},{"pitch":"球種","zone":"コース","reason":"理由1文"},{"pitch":"球種","zone":"コース","reason":"理由1文"}],"worstExamples":[{"pitch":"球種","zone":"コース","reason":"ダメな理由1文"},{"pitch":"球種","zone":"コース","reason":"ダメな理由1文"}]}';
     try {
-      const txt = await callAPI([{role:"user",content:p}], null, 1200);
-      // Geminiはmarkdownコードブロックで返すことがあるので除去してJSONを抽出
-      const cleaned = txt.replace(/```json/g,"").replace(/```/g,"").trim();
-      const m = cleaned.match(/\{[\s\S]*\}/);
-      if (!m) throw new Error("The string did not match the expected pattern. Raw: " + txt.substring(0, 100));
-      const parsed = JSON.parse(m[0]);
+      let parsed = null, lastTxt = "";
+      for (let attempt = 0; attempt < 2 && !parsed; attempt++) {
+        const txt = await callAPI([{role:"user",content:p}], null, 1500);
+        lastTxt = txt || "";
+        // コードブロックを除去してJSONを抽出
+        const cleaned = lastTxt.replace(/```json/g,"").replace(/```/g,"").trim();
+        const m = cleaned.match(/\{[\s\S]*\}/);
+        if (m) { try { parsed = JSON.parse(m[0]); } catch(pe) { parsed = null; } }
+      }
+      if (!parsed) throw new Error("AIの返答を読み取れませんでした。もう一度お試しください。");
       setAnswer(parsed);
       setTotalQ(function(q){ return q+1; });
       if (parsed.score===1) {
@@ -751,10 +768,7 @@ function App() {
 
           {/* スタートボタン */}
           <button onClick={function(){
-            setSit(generateSituation(filter));
-            setSelPitch(null); setSelZone(null); setAnswer(null);
-            setPhase("select"); setTab("pitch");
-            setChatMsgs([]); setChatIn("");
+            newQ();
             setPage("game");
           }} style={{
             width:"100%",padding:"16px",borderRadius:"10px",border:"none",
@@ -789,6 +803,8 @@ function App() {
             {[
               ["名前", "name", "text", "例: 1番 田中"],
               ["利き腕", "hand", "select", ""],
+              ["長打力", "power", "select", ""],
+              ["スイング傾向", "swing", "select", ""],
               ["得意なコース・球種", "good", "text", "例: 外角低め"],
               ["弱点", "weak", "text", "例: 内角高め速球"],
               ["特徴・メモ", "note", "text", "例: 打率.320 早打ち"],
@@ -798,8 +814,13 @@ function App() {
                   <div style={{fontSize:"9px",color:"rgba(180,210,240,0.4)",marginBottom:"3px"}}>{field[0]}</div>
                   {field[2]==="select"
                     ? <select value={newBatter[field[1]]} onChange={function(e){ setNewBatter(function(b){ return {...b,[field[1]]:e.target.value}; }); }} style={{width:"100%",padding:"8px",borderRadius:"7px",border:"1px solid rgba(0,140,200,0.3)",background:"rgba(0,0,0,0.4)",color:"#dde8f0",fontSize:"12px",fontFamily:"'Noto Sans JP',sans-serif"}}>
-                        <option value="右">右打ち</option>
-                        <option value="左">左打ち</option>
+                        {field[1]==="hand" && <option value="右">右打ち</option>}
+                        {field[1]==="hand" && <option value="左">左打ち</option>}
+                        {field[1]==="power" && <option value="短距離">短距離（単打型）</option>}
+                        {field[1]==="power" && <option value="中距離">中距離</option>}
+                        {field[1]==="power" && <option value="長距離">長距離（長打型）</option>}
+                        {field[1]==="swing" && <option value="内巻き">内巻き（引っ張り）</option>}
+                        {field[1]==="swing" && <option value="外巻き">外巻き（流し）</option>}
                       </select>
                     : <input value={newBatter[field[1]]} onChange={function(e){ setNewBatter(function(b){ return {...b,[field[1]]:e.target.value}; }); }} placeholder={field[3]} style={{width:"100%",padding:"8px",borderRadius:"7px",border:"1px solid rgba(0,140,200,0.3)",background:"rgba(0,0,0,0.4)",color:"#dde8f0",fontSize:"12px",fontFamily:"'Noto Sans JP',sans-serif",outline:"none"}}/>
                   }
@@ -809,7 +830,7 @@ function App() {
             <button onClick={function(){
               if (!newBatter.name.trim()) return;
               setRosterBatters(function(list){ return [...list, {...newBatter}]; });
-              setNewBatter({name:"",hand:"右",good:"",weak:"",note:""});
+              setNewBatter({name:"",hand:"右",power:"中距離",swing:"外巻き",good:"",weak:"",note:""});
             }} style={{width:"100%",padding:"10px",borderRadius:"8px",border:"none",background:"linear-gradient(90deg,#005f8a,#01457a)",color:"#fff",fontWeight:700,fontSize:"13px",cursor:"pointer",fontFamily:"'Noto Sans JP',sans-serif",marginTop:"4px"}}>
               ＋ 追加する
             </button>
