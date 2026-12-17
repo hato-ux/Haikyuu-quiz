@@ -558,7 +558,6 @@ function App() {
       "【状況】" + sit.inning + " " + sit.outs + " / " + sit.score + "\n" +
       "【走者】" + sit.runnerBase + (sit.runnerDetail ? "（" + sit.runnerDetail + "）" : "") + "\n" +
       "【打者の構えタイプ】" + sit.batter.name + "（" + sit.batter.hand + "打ち・" + sit.batter.power + "・" + sit.batter.swing + "傾向・" + sit.batter.speed + "）\n" +
-      "　得意: " + sit.batter.good + " / 弱点: " + sit.batter.weak + " / 最も苦手: " + sit.batter.worstWeak + "\n" +
       "　タイミングの特徴: " + sit.batter.timing + "\n" +
       "　打者の狙い: " + sit.batterGoal + "\n" +
       "【試合の文脈】" + sit.context + "\n" +
@@ -567,7 +566,7 @@ function App() {
       "【投手の目標】" + sit.outGoal + "\n" +
       "【今回投じた球】" + selPitch + " / " + zl + "（" + (isSt?"ストライク":"ボール") + "ゾーン）\n\n" +
       "以下のJSON形式のみで返答すること。前置き・説明文・マークダウン・コードブロック（```）は絶対に使わないこと。返答の最初の文字は{で最後の文字は}であること:\n" +
-      '{"rating":"○か△か×","ratingLabel":"優秀か良いか普通か惜しいか改善が必要","score":1か0,"intent":"打者の弱点とタイミングを踏まえた意図2文","evaluation":"評価2〜3文","risk":"リスク1〜2文","alternative":"代替案1〜2つ","tip":"配球の原則1文","goodExamples":[{"pitch":"球種","zone":"コース","reason":"理由1文"},{"pitch":"球種","zone":"コース","reason":"理由1文"},{"pitch":"球種","zone":"コース","reason":"理由1文"}],"worstExamples":[{"pitch":"球種","zone":"コース","reason":"ダメな理由1文"},{"pitch":"球種","zone":"コース","reason":"ダメな理由1文"}]}';
+      '{"rating":"○か△か×","ratingLabel":"優秀か良いか普通か惜しいか改善が必要","score":1か0,"intent":"打者の特徴とタイミングを踏まえた意図2文","evaluation":"評価2〜3文","risk":"リスク1〜2文","alternative":"代替案1〜2つ","tip":"配球の原則1文","goodExamples":[{"pitch":"球種","zone":"コース","reason":"理由1文"},{"pitch":"球種","zone":"コース","reason":"理由1文"},{"pitch":"球種","zone":"コース","reason":"理由1文"}],"worstExamples":[{"pitch":"球種","zone":"コース","reason":"ダメな理由1文"},{"pitch":"球種","zone":"コース","reason":"ダメな理由1文"}]}';
     try {
       let parsed = null, lastTxt = "";
       for (let attempt = 0; attempt < 2 && !parsed; attempt++) {
@@ -613,7 +612,6 @@ function App() {
       "投手:" + sit.pitcherHand + " " + sit.control.label + " / " +
       sit.inning + " " + sit.outs + " " + sit.score + " / 走者:" + sit.runnerBase +
       " / 打者:" + sit.batter.name + "（" + sit.batter.hand + "打ち）タイミング:" + sit.batter.timing +
-      " 弱点:" + sit.batter.weak + " 最苦手:" + sit.batter.worstWeak +
       " / 打者の狙い:" + sit.batterGoal + " / 文脈:" + sit.context +
       " / カウント:" + sit.count.b + "B-" + sit.count.s + "S / 配球:" + hist +
       " / 投じた球:" + selPitch + " " + ZONE_DISPLAY[selZone] +
@@ -1082,11 +1080,6 @@ function App() {
               <div style={{fontSize:"12px",fontWeight:700,marginBottom:"3px"}}>{sit.batter.name}（{sit.batter.hand}打ち・{sit.batter.power}・{sit.batter.swing}傾向）</div>
               <div style={{fontSize:"10px",color:"rgba(180,210,240,0.55)",marginBottom:"6px"}}>⏱ タイミング: {sit.batter.timing}</div>
 
-              <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
-                <div style={{background:"rgba(0,200,100,0.1)",border:"1px solid rgba(0,200,100,0.3)",borderRadius:"5px",padding:"3px 8px",fontSize:"10px",color:"#69f0ae"}}>得意 {sit.batter.good}</div>
-                <div style={{background:"rgba(255,80,80,0.12)",border:"1px solid rgba(255,80,80,0.3)",borderRadius:"5px",padding:"3px 8px",fontSize:"10px",color:"#ff8a80"}}>弱点 {sit.batter.weak}</div>
-                <div style={{background:"rgba(255,0,0,0.18)",border:"1px solid rgba(255,50,50,0.4)",borderRadius:"5px",padding:"3px 8px",fontSize:"10px",color:"#ff5252",fontWeight:700}}>最苦手 {sit.batter.worstWeak}</div>
-              </div>
             </div>
 
             {/* 試合の文脈 */}
