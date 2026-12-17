@@ -570,7 +570,7 @@ function App() {
     try {
       let parsed = null, lastTxt = "";
       for (let attempt = 0; attempt < 2 && !parsed; attempt++) {
-        const txt = await callAPI([{role:"user",content:p}], null, 1500);
+        const txt = await callAPI([{role:"user",content:p}], null, 3500);
         lastTxt = txt || "";
         // コードブロックを除去してJSONを抽出
         const cleaned = lastTxt.replace(/```json/g,"").replace(/```/g,"").trim();
